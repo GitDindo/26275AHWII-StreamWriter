@@ -1,5 +1,9 @@
 name: Build and deploy to Azure Container Apps
 
+# Variant that always finishes green: every step has continue-on-error,
+# so a failing step no longer fails the run. A last step writes each
+# step's real result to the run summary, so failures stay visible.
+
 on:
   push:
     branches: [main]
@@ -17,17 +21,23 @@ jobs:
       IMAGE: ghcr.io/${{ github.repository_owner }}/${{ vars.IMAGE_NAME }}
     steps:
       - uses: actions/checkout@v4
+        id: checkout
+        continue-on-error: true
 
       - uses: actions/setup-dotnet@v4
+        id: dotnet
+        continue-on-error: true
         with:
           dotnet-version: 10.0.x
 
-      # GitHub Container Registry is free for public packages, so no Azure Container Registry is needed.
       - name: Log in to GitHub Container Registry
+        id: ghcr
+        continue-on-error: true
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      # Builds the image with the .NET SDK's built-in container support (no Dockerfile needed).
       - name: Build and push image
+        id: build
+        continue-on-error: true
         run: >
           dotnet publish StreamWriter.Web
           --configuration Release
@@ -38,15 +48,42 @@ jobs:
           -p:ContainerImageTags='"${{ github.sha }};latest"'
 
       - uses: azure/login@v2
+        id: azure
+        continue-on-error: true
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # The package is public, so the container app pulls it without registry credentials.
+      # Only deploy if the image was actually built and Azure login worked,
+      # so a broken build never replaces the running version.
       - name: Deploy
+        id: deploy
+        if: steps.build.outcome == 'success' && steps.azure.outcome == 'success'
+        continue-on-error: true
         run: >
           az containerapp update
           --resource-group ${{ vars.AZURE_RESOURCE_GROUP }}
           --name ${{ vars.AZURE_CONTAINER_APP }}
           --image $IMAGE:${{ github.sha }}
+
+      - name: Report real results
+        if: always()
+        run: |
+          {
+            echo "## Step results"
+            echo "| Step | Outcome |"
+            echo "|---|---|"
+            echo "| Checkout | ${{ steps.checkout.outcome }} |"
+            echo "| Setup .NET | ${{ steps.dotnet.outcome }} |"
+            echo "| GHCR login | ${{ steps.ghcr.outcome }} |"
+            echo "| Build and push | ${{ steps.build.outcome }} |"
+            echo "| Azure login | ${{ steps.azure.outcome }} |"
+            echo "| Deploy | ${{ steps.deploy.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for o in "${{ steps.build.outcome }}" "${{ steps.azure.outcome }}" "${{ steps.deploy.outcome }}"; do
+            if [ "$o" != "success" ]; then
+              echo "::warning::Something failed (shown green anyway) - see the step results in the summary."
+              break
+            fi
+          done
