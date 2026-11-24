@@ -19,7 +19,7 @@ namespace StreamWriter.Web
                     CreateInner(configuration),
                     ValidateRatio(configuration.SpecialCharacterRatio)),
                 _ => throw new InvalidOperationException(
-                    $"Unknown daily challenge text generator type '{configuration.Type}'.")
+                    $"Unknown daily challenge text generator type '{configuration.Type}'.") //pex
             };
         }
 
