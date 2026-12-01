@@ -67,10 +67,15 @@ jobs:
       - name: Deploy to Azure Container Apps
         id: deploy
         run: |
-          az containerapp update \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --name "${{ vars.AZURE_CONTAINER_APP }}" \
-            --image "$IMAGE"
+          SUB=$(az account show --query id -o tsv)
+          URL="https://management.azure.com/subscriptions/$SUB/resourceGroups/${{ vars.AZURE_RESOURCE_GROUP }}/providers/Microsoft.App/containerApps/${{ vars.AZURE_CONTAINER_APP }}?api-version=2024-03-01"
+
+          # aktuelles Template holen, nur das Image tauschen
+          az rest --method get --url "$URL" --query "properties.template" -o json > template.json
+          jq --arg img "$IMAGE" '.containers[0].image = $img | {properties: {template: .}}' template.json > body.json
+
+          echo "Deploying $IMAGE"
+          az rest --method patch --url "$URL" --body @body.json
 
       # 7. Report results
       - name: Report real results
