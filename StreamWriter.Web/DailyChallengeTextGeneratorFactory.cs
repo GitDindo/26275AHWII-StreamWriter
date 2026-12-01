@@ -18,8 +18,9 @@ namespace StreamWriter.Web
                 "randomspecialcharacters" => new DailyChallengeWithRandomSpecialCharactersTextGenerator(
                     CreateInner(configuration),
                     ValidateRatio(configuration.SpecialCharacterRatio)),
+                "failing" => new FailingDailyChallengeTextGenerator(configuration.FailureRatio, CreateInner(configuration)),
                 _ => throw new InvalidOperationException(
-                    $"Unknown daily challenge text generator type '{configuration.Type}'.") 
+                    $"Unknown daily challenge text generator type '{configuration.Type}'."),
             };
         }
 
