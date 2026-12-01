@@ -1,3 +1,4 @@
+
 name: Build and deploy to Azure Container Apps
 
 on:
@@ -51,7 +52,7 @@ jobs:
             -t:PublishContainer \
             -p:ContainerRegistry=ghcr.io \
             -p:ContainerRepository=${{ github.repository_owner }}/${{ vars.IMAGE_NAME }} \
-            -p:ContainerImageTags='"${{ github.sha }};latest"'
+            -p:ContainerImageTags="${{ github.sha }};latest"
 
       # 5. Login to Azure using GitHub OIDC
       - name: Azure Login
