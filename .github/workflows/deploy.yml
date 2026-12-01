@@ -41,18 +41,28 @@ jobs:
             -u "${{ github.actor }}" \
             --password-stdin
 
+      
       # 4. Build and push Docker image
       - name: Build and push image
         id: build
         run: |
-          dotnet publish StreamWriter.Web \
-            --configuration Release \
-            --os linux \
-            --arch x64 \
-            -t:PublishContainer \
-            -p:ContainerRegistry=ghcr.io \
-            -p:ContainerRepository=${{ github.repository_owner }}/${{ vars.IMAGE_NAME }} \
-            -p:ContainerImageTags="${{ github.sha }};latest"
+          echo "Building image: $IMAGE"
+
+          docker build \
+            --platform linux/amd64 \
+            --no-cache \
+            -t "$IMAGE:${{ github.sha }}" \
+            -t "$IMAGE:latest" \
+            -f StreamWriter.Web/Dockerfile \
+
+          echo "Pushing image with commit tag..."
+          docker push "$IMAGE:${{ github.sha }}"
+
+          echo "Pushing latest image..."
+          docker push "$IMAGE:latest"
+
+          echo "Docker image successfully pushed."
+
 
       # 5. Login to Azure using GitHub OIDC
       - name: Azure Login
